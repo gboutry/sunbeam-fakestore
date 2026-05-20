@@ -10,6 +10,8 @@ STORE_PORT="${STORE_PORT:-11028}"
 SNAP_NAME="${SNAP_NAME:-fakestore-canary}"
 SNAP_ID="${SNAP_ID:-fakestore-canary-id}"
 CHANNEL="${CHANNEL:-latest/stable}"
+SNAP_REVISION="${SNAP_REVISION:-}"
+PUBLISH_SNAP_PATH="${PUBLISH_SNAP_PATH:-${SNAP_PATH:-}}"
 STATE_FILE="${STATE_FILE:-.fakestore-harness.env}"
 ARTIFACTS_ROOT="${ARTIFACTS_ROOT:-artifacts}"
 REAL_SNAPS_MANIFEST="${REAL_SNAPS_MANIFEST:-config/real-snaps.tsv}"
@@ -30,8 +32,10 @@ Usage: $0 <command>
 Commands:
   setup            Create LXD container and VM, wait for cloud-init, capture LXD state.
   build-fakestore  Build upstream snapd fakestore in ${STORE_INSTANCE}.
+  configure-client Configure ${CLIENT_INSTANCE} snapd to use ${STORE_INSTANCE}.
   build-canary     Build canary snap revisions A, B, and C in ${STORE_INSTANCE}.
   seed-real-snaps  Download and seed real snaps listed in ${REAL_SNAPS_MANIFEST}.
+  publish-snap     Publish PUBLISH_SNAP_PATH/SNAP_PATH into fakestore.
   inject-a         Inject canary revision 1 / marker A into fakestore.
   install-a        Configure client snapd and install revision A from fakestore.
   inject-b         Inject canary revision 2 / marker B into fakestore.
@@ -498,6 +502,60 @@ EOF
     capture_lxc "seed-${snap_name}" "${STORE_INSTANCE}" bash -lc "ls -l ${FAKESTORE_DIR}/${snap_name}_${revision}.snap && grep -R \"snap-name: ${snap_name}\" -n ${FAKESTORE_DIR}/asserts || true"
 }
 
+publish_snap() {
+    local publish_snap_path="${PUBLISH_SNAP_PATH}"
+    local publish_name="${SNAP_NAME}"
+    local publish_id="${SNAP_ID}"
+    local publish_revision="${SNAP_REVISION}"
+    local publish_channel="${CHANNEL}"
+
+    load_state
+    [[ -n "${publish_snap_path}" ]] || die "PUBLISH_SNAP_PATH or SNAP_PATH is required"
+    [[ -f "${publish_snap_path}" ]] || die "snap file does not exist: ${publish_snap_path}"
+    [[ -n "${publish_name}" ]] || die "SNAP_NAME is required"
+    [[ -n "${publish_revision}" ]] || die "SNAP_REVISION is required"
+    [[ -n "${publish_id}" ]] || die "SNAP_ID is required"
+    if [[ "${publish_name}" != "fakestore-canary" && "${publish_id}" == "fakestore-canary-id" ]]; then
+        die "SNAP_ID must be set for ${publish_name}"
+    fi
+    [[ -n "${publish_channel}" ]] || die "CHANNEL is required"
+
+    local remote_dir="/root/published-snaps"
+    local remote_snap="${remote_dir}/${publish_name}_${publish_revision}.snap"
+    exec_lxc "${STORE_INSTANCE}" -- mkdir -p "${remote_dir}"
+    log "lxc file push ${publish_snap_path} ${STORE_INSTANCE}${remote_snap}"
+    lxc file push "${publish_snap_path}" "${STORE_INSTANCE}${remote_snap}"
+
+    exec_lxc "${STORE_INSTANCE}" -- bash -lc "
+        set -euo pipefail
+        mkdir -p ${FAKESTORE_DIR}/asserts ${FAKESTORE_DIR}/channels ${remote_dir}/assertions
+        snap_path=${remote_snap}
+        cat >${remote_dir}/assertions/${publish_name}-decl.json <<EOF
+{
+  \"type\": \"snap-declaration\",
+  \"snap-id\": \"${publish_id}\",
+  \"publisher-id\": \"developer1\",
+  \"snap-name\": \"${publish_name}\"
+}
+EOF
+        cat >${remote_dir}/assertions/${publish_name}-rev.json <<EOF
+{
+  \"type\": \"snap-revision\",
+  \"snap-id\": \"${publish_id}\",
+  \"snap-revision\": \"${publish_revision}\"
+}
+EOF
+        rm -f ${FAKESTORE_DIR}/${publish_name}_*.snap
+        fakestore new-snap-declaration --dir ${FAKESTORE_DIR} \"\${snap_path}\" --snap-decl-json ${remote_dir}/assertions/${publish_name}-decl.json
+        fakestore new-snap-revision --dir ${FAKESTORE_DIR} \"\${snap_path}\" --snap-rev-json ${remote_dir}/assertions/${publish_name}-rev.json
+        cp -av \"\${snap_path}\" ${FAKESTORE_DIR}/
+        digest=\$(snap info --verbose \"\${snap_path}\" | sed '/^sha3-384: */{;s///;q;};d')
+        printf '%s\n' ${publish_channel} > ${FAKESTORE_DIR}/channels/\"\${digest}\"
+        printf '%s\t%s\t%s\t%s\n' ${publish_name} ${publish_revision} ${publish_channel} \"\${digest}\" > ${remote_dir}/${publish_name}-published.tsv
+    "
+    capture_lxc "publish-${publish_name}" "${STORE_INSTANCE}" bash -lc "cat ${remote_dir}/${publish_name}-published.tsv && ls -l ${FAKESTORE_DIR}/${publish_name}_${publish_revision}.snap && grep -R \"snap-name: ${publish_name}\" -n ${FAKESTORE_DIR}/asserts || true"
+}
+
 build_test_key_snapd() {
     load_state
     exec_lxc "${CLIENT_INSTANCE}" -- bash -lc "
@@ -607,8 +665,10 @@ cmd="${1:-}"
 case "${cmd}" in
     setup) setup ;;
     build-fakestore) build_fakestore ;;
+    configure-client) prepare_client ;;
     build-canary) build_canary ;;
     seed-real-snaps) seed_real_snaps ;;
+    publish-snap) publish_snap ;;
     inject-a) inject_revision 1 A ;;
     install-a) install_a ;;
     inject-b) inject_revision 2 B ;;

@@ -27,7 +27,9 @@ Run individual phases:
 ```bash
 make setup
 make build-fakestore
+make configure-client
 make seed-real-snaps
+make publish-snap
 make build-canary
 make inject-a
 make install-a
@@ -100,3 +102,30 @@ assertions for that payload, and writes the requested tracking channel to
 
 The harness owns only the exact LXD instance names `snap-fakestore` and
 `snap-fakestore-client`.
+
+## Iterating On One Snap
+
+Use `configure-client` once to point an existing LXD VM at the fakestore:
+
+```bash
+STORE_INSTANCE=snap-fakestore CLIENT_INSTANCE=test-ci make setup build-fakestore configure-client
+```
+
+Then publish each locally built snap revision into the store and refresh it from
+the VM:
+
+```bash
+SNAP_NAME=openstack-hypervisor \
+SNAP_ID=wtnUl2mGUjjFg6QI4N7lLQYVmRZSiPDh \
+SNAP_REVISION=100001 \
+CHANNEL=2026.1/edge \
+SNAP_PATH=/path/to/openstack-hypervisor.snap \
+make publish-snap
+
+lxc exec test-ci -- snap refresh --list
+lxc exec test-ci -- snap refresh openstack-hypervisor
+```
+
+Use a monotonically increasing `SNAP_REVISION` for each iteration. The publish
+step removes older fakestore payloads for the same snap name so refresh lookups
+stay fast.

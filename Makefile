@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 HARNESS := scripts/fakestore-harness.sh
 
-.PHONY: setup build-fakestore build-canary inject-a install-a inject-b refresh-b inject-c refresh-c evidence destroy all test
+.PHONY: setup build-fakestore configure-client build-canary seed-real-snaps publish-snap inject-a install-a inject-b refresh-b inject-c refresh-c evidence destroy all test
 
 setup:
 	$(HARNESS) setup
@@ -9,11 +9,17 @@ setup:
 build-fakestore:
 	$(HARNESS) build-fakestore
 
+configure-client:
+	$(HARNESS) configure-client
+
 build-canary:
 	$(HARNESS) build-canary
 
 seed-real-snaps:
 	$(HARNESS) seed-real-snaps
+
+publish-snap:
+	$(HARNESS) publish-snap
 
 inject-a:
 	$(HARNESS) inject-a

@@ -26,14 +26,18 @@ assert_file scripts/fakestore-harness.sh
 
 bash -n "${repo_root}/scripts/fakestore-harness.sh"
 
-for target in setup build-fakestore build-canary seed-real-snaps inject-a install-a inject-b refresh-b inject-c refresh-c evidence destroy all; do
+for target in setup build-fakestore configure-client build-canary seed-real-snaps publish-snap inject-a install-a inject-b refresh-b inject-c refresh-c evidence destroy all; do
     assert_contains Makefile "^${target}:"
 done
 
 assert_contains config/real-snaps.tsv '^cinder-volume[[:space:]]+100[[:space:]]+2026\.1/edge'
 assert_contains config/real-snaps.tsv '^openstack-hypervisor[[:space:]]+605[[:space:]]+2026\.1/edge'
 assert_contains scripts/fakestore-harness.sh 'REAL_SNAPS_MANIFEST'
+assert_contains scripts/fakestore-harness.sh 'PUBLISH_SNAP_PATH'
 assert_contains scripts/fakestore-harness.sh 'seed_real_snaps'
+assert_contains scripts/fakestore-harness.sh 'publish_snap'
+assert_contains scripts/fakestore-harness.sh 'configure-client'
+assert_contains scripts/fakestore-harness.sh 'lxc file push.*publish_snap_path'
 assert_contains scripts/fakestore-harness.sh 'snap download --revision'
 assert_contains scripts/fakestore-harness.sh 'STORE_URL.*http://'
 assert_contains scripts/fakestore-harness.sh 'SNAPPY_FORCE_API_URL=\$\{STORE_URL\}'
