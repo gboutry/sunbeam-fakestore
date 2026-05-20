@@ -90,6 +90,12 @@ load_state() {
         # shellcheck disable=SC1090
         source "${STATE_FILE}"
     fi
+    restore_runtime_overrides
+    mkdir -p "${ARTIFACT_DIR:-${ARTIFACTS_ROOT}/adhoc}"
+    ARTIFACT_DIR="${ARTIFACT_DIR:-${ARTIFACTS_ROOT}/adhoc}"
+}
+
+restore_runtime_overrides() {
     STORE_INSTANCE="${ENV_STORE_INSTANCE}"
     CLIENT_INSTANCE="${ENV_CLIENT_INSTANCE}"
     IMAGE="${ENV_IMAGE}"
@@ -100,8 +106,6 @@ load_state() {
     SNAP_ID="${ENV_SNAP_ID}"
     CHANNEL="${ENV_CHANNEL}"
     REAL_SNAPS_MANIFEST="${ENV_REAL_SNAPS_MANIFEST}"
-    mkdir -p "${ARTIFACT_DIR:-${ARTIFACTS_ROOT}/adhoc}"
-    ARTIFACT_DIR="${ARTIFACT_DIR:-${ARTIFACTS_ROOT}/adhoc}"
 }
 
 save_state_var() {
@@ -114,6 +118,7 @@ save_state_var() {
     fi
     # shellcheck disable=SC1090
     source "${STATE_FILE}"
+    restore_runtime_overrides
 }
 
 capture_host() {
