@@ -1,0 +1,54 @@
+diff --git a/tests/lib/fakestore/store/store.go b/tests/lib/fakestore/store/store.go
+index 0000000000..0000000000 100644
+--- a/tests/lib/fakestore/store/store.go
++++ b/tests/lib/fakestore/store/store.go
+@@ -1078,22 +1078,35 @@ func (s *Store) snapActionEndpoint(w http.ResponseWriter, req *http.Request) {
+ 		return
+ 	}
+ 
++	actions := reqData.Actions
++	if len(actions) == 1 && actions[0].Action == "refresh-all" {
++		actions = make([]snapAction, len(reqData.Context))
++		for i, s := range reqData.Context {
++			actions[i] = snapAction{
++				Action:      "refresh",
++				SnapID:      s.SnapID,
++				InstanceKey: s.InstanceKey,
++			}
++		}
++	}
++
++	filteredActions := actions[:0]
++	for _, action := range actions {
++		if action.Action == "fetch-assertions" {
++			continue
++		}
++		filteredActions = append(filteredActions, action)
++	}
++	actions = filteredActions
++	if len(actions) == 0 {
++		w.Write([]byte("{\"results\": []}\n"))
++		return
++	}
++
+ 	snaps, err := s.collectSnaps(bs)
+ 	if err != nil {
+ 		http.Error(w, fmt.Sprintf("internal error collecting snaps: %v", err), 500)
+ 		return
+ 	}
+ 
+-	actions := reqData.Actions
+-	if len(actions) == 1 && actions[0].Action == "refresh-all" {
+-		actions = make([]snapAction, len(reqData.Context))
+-		for i, s := range reqData.Context {
+-			actions[i] = snapAction{
+-				Action:      "refresh",
+-				SnapID:      s.SnapID,
+-				InstanceKey: s.InstanceKey,
+-			}
+-		}
+-	}
+-
+ 	contextChannel := make(map[string]string)
+ 	for _, context := range reqData.Context {
+ 		contextChannel[context.SnapID] = context.TrackingChannel

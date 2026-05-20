@@ -218,6 +218,10 @@ setup() {
 
 build_fakestore() {
     load_state
+    exec_lxc "${STORE_INSTANCE}" -- mkdir -p /root/fakestore-patches
+    for patch in patches/*.patch; do
+        file_push "${patch}" "${STORE_INSTANCE}/root/fakestore-patches/$(basename "${patch}")"
+    done
     exec_lxc "${STORE_INSTANCE}" -- bash -lc '
         export DEBIAN_FRONTEND=noninteractive
         apt-get update
@@ -228,6 +232,7 @@ build_fakestore() {
         cd /root/snapd
         git fetch --depth=1 origin HEAD
         git checkout -q FETCH_HEAD
+        git apply /root/fakestore-patches/*.patch
         go install ./tests/lib/fakestore/cmd/fakestore
         install -m 0755 /root/go/bin/fakestore /usr/local/bin/fakestore
         rm -rf /srv/fakestore

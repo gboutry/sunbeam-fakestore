@@ -22,6 +22,8 @@ assert_contains() {
 assert_file Makefile
 assert_file README.md
 assert_file config/real-snaps.tsv
+assert_file patches/001-snapd-fakestore-ignore-fetch-assertions.patch
+assert_file patches/002-snapd-fakestore-filter-action-snaps.patch
 assert_file scripts/fakestore-harness.sh
 
 bash -n "${repo_root}/scripts/fakestore-harness.sh"
@@ -47,6 +49,7 @@ assert_contains scripts/fakestore-harness.sh 'snap refresh --list'
 assert_contains scripts/fakestore-harness.sh 'SNAP_NAME=.*fakestore-canary'
 assert_contains scripts/fakestore-harness.sh 'snap refresh "\$\{SNAP_NAME\}"'
 assert_contains scripts/fakestore-harness.sh 'snap install "\$\{SNAP_NAME\}"'
+assert_contains scripts/fakestore-harness.sh 'git apply /root/fakestore-patches/\*\.patch'
 assert_contains scripts/fakestore-harness.sh 'snap-fakestore-client'
 assert_contains scripts/fakestore-harness.sh 'snap-fakestore'
 

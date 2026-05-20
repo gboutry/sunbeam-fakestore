@@ -1,0 +1,47 @@
+diff --git a/tests/lib/fakestore/store/store.go b/tests/lib/fakestore/store/store.go
+index 0000000000..0000000000 100644
+--- a/tests/lib/fakestore/store/store.go
++++ b/tests/lib/fakestore/store/store.go
+@@ -772,7 +772,7 @@ func (rs *revisionSet) addComponent(name string, compRev snap.Revision, path str
+ 	return nil
+ }
+ 
+-func (s *Store) collectSnaps(bs asserts.Backstore) (map[string]*revisionSet, error) {
++func (s *Store) collectSnaps(bs asserts.Backstore, onlyNames ...map[string]bool) (map[string]*revisionSet, error) {
+ 	snapFns, err := filepath.Glob(filepath.Join(s.blobDir, "*.snap"))
+ 	if err != nil {
+ 		return nil, err
+@@ -785,6 +785,12 @@ func (s *Store) collectSnaps(bs asserts.Backstore) (map[string]*revisionSet, err
+ 	snaps := make(map[string]*revisionSet)
+ 	snapNamesToID := make(map[string]string, len(snapFns))
+ 	for _, fn := range snapFns {
++		if len(onlyNames) > 0 {
++			name := strings.Split(filepath.Base(fn), "_")[0]
++			if !onlyNames[0][name] {
++				continue
++			}
++		}
+ 		// if the snap is asserted, then the returned info will contain the ID
+ 		// taken from the database
+ 		const snapID = ""
+@@ -1106,8 +1112,19 @@ func (s *Store) snapActionEndpoint(w http.ResponseWriter, req *http.Request) {
+ 		return
+ 	}
+ 
+-	snaps, err := s.collectSnaps(bs)
++	requestedNames := make(map[string]bool, len(actions))
++	for _, action := range actions {
++		name := action.Name
++		if action.Action == "refresh" {
++			name = snapIDtoName[action.SnapID]
++		}
++		if name != "" {
++			requestedNames[name] = true
++		}
++	}
++
++	snaps, err := s.collectSnaps(bs, requestedNames)
+ 	if err != nil {
+ 		http.Error(w, fmt.Sprintf("internal error collecting snaps: %v", err), 500)
+ 		return
+ 	}
