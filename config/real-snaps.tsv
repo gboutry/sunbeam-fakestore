@@ -1,0 +1,13 @@
+# name	revision	channel	flags
+cinder-volume	100	2026.1/edge	held
+core20	2866	latest/stable	base
+core24	1643	latest/stable	base
+core26	374	latest/stable	base
+epa-orchestrator	39	2026.1/edge	held
+juju	34486	3.6/stable	-
+juju-db	189	4.4.30/stable	-
+k8s	5279	1.32-classic/stable	classic
+manila-data	10	2026.1/edge	held
+microceph	1701	squid/stable	held
+openstack-hypervisor	605	2026.1/edge	held
+snapd	26865	latest/stable	snapd
